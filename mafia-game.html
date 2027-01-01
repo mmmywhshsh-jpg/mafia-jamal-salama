@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ظلال المدينة</title>
+<style>
+:root{--bg:#1b2027;--card:#252c35;--ink:#e8e2d4;--mute:#98a0aa;--gold:#c9a24b;--red:#b5443c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,"Segoe UI",sans-serif;line-height:1.6}
+main{max-width:520px;margin:auto;padding:16px}
+h1{color:var(--gold);margin:4px 0;font-size:2rem}
+h2{font-size:1.05rem;margin:18px 0 6px;border-bottom:1px solid #444d59}
+#stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#stats div{background:var(--card);padding:6px;text-align:center;font-size:.85rem;color:var(--mute)}
+#stats b{display:block;color:var(--ink);font-size:1.1rem}
+button{width:100%;margin:4px 0;padding:10px 12px;background:var(--card);color:var(--ink);border:0;border-inline-start:4px solid var(--gold);font:inherit;text-align:start;cursor:pointer}
+button small{display:block;color:var(--mute)}
+button:disabled{opacity:.4;cursor:default}
+#log{background:#14181d;padding:10px;height:170px;overflow:auto;font-size:.9rem}
+#log p{margin:0 0 6px}
+.bad{color:#ee8a80}.good{color:#d9bd72}
+</style>
+</head>
+<body>
+<main>
+<h1>ظلال المدينة</h1>
+<p>ابدأ من الصفر وصر زعيم المدينة. اجمع مليون دولار دون أن تُسجن أو تُقتل.</p>
+<div id="stats"></div>
+<h2>الأخبار</h2><div id="log" aria-live="polite"></div>
+<h2>العمليات (كل عملية تستهلك طاقة)</h2><div id="jobs"></div>
+<h2>العصابة والأعمال</h2><div id="shop"></div>
+<h2>إدارة اليوم</h2><div id="acts"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const rnd=(a,b)=>Math.floor(a+Math.random()*(b-a+1));
+const fmt=n=>"$"+n.toLocaleString("en");
+let s;
+const jobs=[
+ {n:"تحصيل ديون",e:1,c:.85,min:200,max:600,h:5,r:2},
+ {n:"تهريب بضاعة من الميناء",e:2,c:.65,min:1500,max:3500,h:14,r:6},
+ {n:"سرقة شاحنة مصفحة",e:3,c:.45,min:6000,max:14000,h:25,r:14},
+ {n:"ضربة كازينو المدينة",e:4,c:.25,min:30000,max:70000,h:40,r:30}
+];
+const shop=[
+ {k:"men",n:"تجنيد رجل",d:"يرفع فرص النجاح، وراتبه 100$ يومياً",p:1000},
+ {k:"guns",n:"تحسين العتاد",d:"فرص نجاح أعلى وحماية أكبر",p:3000},
+ {k:"cafe",n:"شراء مقهى",d:"دخل 400$ يومياً",p:5000},
+ {k:"club",n:"شراء نادٍ ليلي",d:"دخل 2,500$ يومياً",p:28000},
+ {k:"port",n:"شركة شحن",d:"دخل 10,000$ يومياً",p:110000}
+];
+const price=i=>Math.round(i.p*Math.pow(i.k=="men"||i.k=="guns"?1.3:1.5,s[i.k]));
+const chance=j=>Math.min(.95,j.c+s.men*.025+s.guns*.05+s.rep*.0008-s.heat*.002);
+function say(t,c){const p=document.createElement("p");p.className=c||"";p.textContent="اليوم "+s.day+": "+t;$("log").prepend(p)}
+function start(){s={cash:500,heat:0,rep:0,hp:100,en:5,day:1,men:0,guns:0,cafe:0,club:0,port:0,over:false};$("log").textContent="";say("وصلت إلى المدينة وفي جيبك 500$ فقط.");draw()}
+function doJob(j){
+ s.en-=j.e;
+ if(Math.random()<chance(j)){
+  const g=rnd(j.min,j.max);s.cash+=g;s.rep+=j.r;s.heat+=j.h;say("نجحت: "+j.n+"، ربحت "+fmt(g),"good");
+ }else{
+  s.heat+=j.h+8;const d=Math.max(3,rnd(5,12)*j.e-s.guns*3);s.hp-=d;
+  let t="فشلت: "+j.n+"، خسرت "+d+" من صحتك";
+  if(s.men&&Math.random()<.3){s.men--;t+=" وفقدت أحد رجالك"}
+  say(t,"bad");
+ }
+ check();
+}
+function nextDay(){
+ const inc=s.cafe*400+s.club*2500+s.port*10000,pay=s.men*100;
+ s.day++;s.cash+=inc-pay;s.en=5;s.heat=Math.max(0,s.heat-8);s.hp=Math.min(100,s.hp+8);
+ if(inc||pay)say("الدخل "+fmt(inc)+"، الرواتب "+fmt(pay));
+ if(s.cash<0){s.cash=0;if(s.men){s.men--;say("لم تدفع الرواتب، فتركك أحد رجالك.","bad")}}
+ const x=Math.random();
+ if(x<.1&&s.cash>1000){const l=Math.round(s.cash*.15);if(s.men<3){s.cash-=l;say("عصابة منافسة نهبت "+fmt(l),"bad")}else say("رجالك صدّوا هجوم عصابة منافسة.","good")}
+ else if(x<.17&&s.heat>40){const l=Math.round(s.cash*.25);s.cash-=l;say("مداهمة شرطة! صودر "+fmt(l),"bad")}
+ else if(x>.92){s.rep+=10;say("رجل نافذ طلب خدمتك، فارتفعت هيبتك.","good")}
+ check();
+}
+function check(){
+ s.heat=Math.min(100,s.heat);s.hp=Math.max(0,s.hp);
+ if(s.hp<=0)end("سقطت قتيلاً في الشوارع. انتهت اللعبة.","bad");
+ else if(s.heat>=100)end("قُبض عليك. انتهت اللعبة خلف القضبان.","bad");
+ else if(s.cash>=1e6)end("أصبحت زعيم المدينة خلال "+s.day+" يوماً!","good");
+ draw();
+}
+function end(t,c){s.over=true;say(t,c)}
+function btn(box,title,sub,off,fn){const b=document.createElement("button");b.textContent=title;const m=document.createElement("small");m.textContent=sub;b.append(m);b.disabled=off;b.onclick=fn;$(box).append(b)}
+function draw(){
+ $("stats").innerHTML=[["المال",fmt(s.cash)],["ملاحقة الشرطة",s.heat+"%"],["الصحة",s.hp],["الطاقة",s.en+"/5"],["الهيبة",s.rep],["الرجال",s.men]].map(a=>`<div>${a[0]}<b>${a[1]}</b></div>`).join("");
+ ["jobs","shop","acts"].forEach(i=>$(i).textContent="");
+ jobs.forEach(j=>btn("jobs",j.n,`نجاح ${Math.round(chance(j)*100)}%، طاقة ${j.e}، ربح حتى ${fmt(j.max)}`,s.over||s.en<j.e,()=>doJob(j)));
+ shop.forEach(i=>{const p=price(i);btn("shop",i.n+" ("+fmt(p)+")",i.d+"، تملك "+s[i.k],s.over||s.cash<p,()=>{s.cash-=p;s[i.k]++;say("تم: "+i.n);draw()})});
+ const bribe=2000+s.rep*20,doc=(100-s.hp)*30;
+ btn("acts","رشوة ضابط ("+fmt(bribe)+")","تخفض الملاحقة 30%",s.over||s.cash<bribe||!s.heat,()=>{s.cash-=bribe;s.heat=Math.max(0,s.heat-30);say("الضابط أغلق الملف مؤقتاً.");draw()});
+ btn("acts","طبيب سري ("+fmt(doc)+")","يعيد صحتك كاملة",s.over||!doc||s.cash<doc,()=>{s.cash-=doc;s.hp=100;draw()});
+ btn("acts","إنهاء اليوم","تستعيد الطاقة وتقبض دخلك",s.over,nextDay);
+ btn("acts","لعبة جديدة","ابدأ من البداية",false,start);
+}
+start();
+</script>
+</body>
+</html>
